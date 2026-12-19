@@ -1,0 +1,10 @@
+{
+  "name": "listing-checker",
+  "version": "0.2.0",
+  "description": "Check Amazon product listings (title, item highlights, bullets, description, backend search terms) against current listing rules. Runs in the browser.",
+  "main": "rules.js",
+  "scripts": { "test": "node --test" },
+  "keywords": ["amazon", "listing", "seller", "title", "bullet-points", "search-terms", "linter", "amazon-india"],
+  "license": "MIT",
+  "engines": { "node": ">=18" }
+}

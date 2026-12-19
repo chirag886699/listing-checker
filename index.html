@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Listing Checker</title>
+<meta name="description" content="Free, open-source checker for Amazon listings: title length, banned characters, bullets, backend search term bytes, and bulk CSV checks.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--panel:#0e2f52;--field:#082038;--line:rgba(143,211,255,.2);--ink:#fff;--mute:#a9c4dd;--sky:#8fd3ff;--pink:#ff5c8a;--warn:#ffe066;--ok:#7ee0b5}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+a{color:var(--sky)}
+h1{font-weight:300;font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 10px;letter-spacing:-.01em}
+h2{font-size:20px;font-weight:600;margin:0 0 12px}
+p{margin:0}
+.top{margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 2.5rem);border-bottom:1px solid var(--line)}
+.head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center}
+.lead{color:var(--mute);max-width:62ch;font-size:17px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:20px}
+select,input[type=text],textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+select{width:auto;min-height:44px;padding-right:32px}
+textarea{resize:vertical;min-height:72px;line-height:1.45}
+select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+label.chk{display:flex;gap:8px;align-items:center;min-height:44px;color:var(--mute);cursor:pointer}
+label.chk input{width:20px;height:20px;accent-color:var(--sky)}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--sky)}
+button.pri{background:var(--sky);color:#06213b;border-color:var(--sky);font-weight:600}
+.ring{width:150px;text-align:center}
+.ring svg{width:150px;height:150px;display:block}
+.ring .num{font-size:44px;font-weight:300}
+.ring small{display:block;color:var(--mute);font-size:14px;margin-top:-4px}
+.main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.f{margin-bottom:18px}
+.f label.lb{display:flex;justify-content:space-between;gap:12px;font-weight:600;margin-bottom:6px}
+.f label.lb span{font-weight:400;color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}
+.f label.lb span.bad{color:var(--pink);font-weight:600}
+.meter{height:4px;border-radius:2px;background:var(--line);margin-top:6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--sky);width:0;transition:width .2s}
+.meter i.bad{background:var(--pink)}
+.hint{color:var(--mute);font-size:14px;margin-top:4px}
+.sample{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px;color:var(--mute);font-size:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.sum div{border-radius:12px;padding:12px;background:var(--field)}
+.sum b{display:block;font-size:30px;font-weight:300;line-height:1.1}
+.sum span{font-size:14px;color:var(--mute)}
+.sum .e b{color:var(--pink)}.sum .w b{color:var(--warn)}.sum .i b{color:var(--sky)}
+.issues{list-style:none;margin:0;padding:0}
+.issues li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;padding:10px 0;border-top:1px solid var(--line)}
+.chip{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;height:fit-content;margin-top:2px}
+.chip.error{background:var(--pink);color:#2a0612}.chip.warning{background:var(--warn);color:#2a2300}.chip.info{background:transparent;color:var(--sky);border:1px solid var(--sky)}
+.issues .fld{font-size:13px;color:var(--mute)}
+.issues .fix{grid-column:2;color:var(--mute);font-size:14px}
+.allgood{padding:14px;border-radius:12px;background:rgba(126,224,181,.12);color:var(--ok)}
+.clean{margin-top:22px}
+.clean h3{font-size:16px;margin:16px 0 6px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.clean h3 button{min-height:36px;font-size:14px;padding:0 12px}
+.clean pre{white-space:pre-wrap;word-break:break-word;margin:0;background:var(--field);border-radius:10px;padding:10px 12px;font:14px/1.5 "Hanken Grotesk",system-ui,sans-serif;color:var(--ink)}
+.rules{border-top:1px solid var(--line)}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500}
+.foot{color:var(--mute);font-size:14px;margin-top:22px;display:grid;gap:6px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.head{grid-template-columns:minmax(0,1fr)}.ring{width:auto;display:flex;align-items:center;gap:14px;text-align:left}.ring svg{width:96px;height:96px}.ring .num{font-size:30px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute)}.stack td:empty{display:none}}
+.tabs{display:flex;gap:6px;margin-top:22px;border-bottom:1px solid var(--line)}
+.tabs a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;color:var(--mute);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px;font-weight:500}
+.tabs a[aria-current=page]{color:var(--ink);border-color:var(--pink)}
+.drop{border:2px dashed var(--line);border-radius:16px;padding:22px;display:grid;gap:12px;background:var(--field)}
+.drop.over{border-color:var(--sky)}
+.drop .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.filebtn{position:relative;overflow:hidden}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.bulkgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(20px,3vw,40px);margin-top:28px;align-items:start}
+.big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.big div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.big b{display:block;font-size:clamp(30px,4vw,44px);font-weight:300;line-height:1.05}
+.big span{color:var(--mute);font-size:14px}
+.big .bad b{color:var(--pink)}
+.bars{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.bars li{display:grid;gap:4px}
+.bars .lbl{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.bars .lbl span{color:var(--mute);font-variant-numeric:tabular-nums;flex:none}
+.bars .track{height:10px;border-radius:5px;background:var(--field)}
+.bars .track i{display:block;height:100%;border-radius:5px;background:var(--pink)}
+.bars .track i.w{background:var(--warn)}
+.tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:28px 0 10px}
+.res td{font-variant-numeric:tabular-nums}
+.res td.t{max-width:340px}
+.res .sc{font-weight:600}
+.res button{min-height:36px;font-size:14px;padding:0 12px}
+.err{color:var(--pink);margin-top:8px}
+@media(max-width:860px){.bulkgrid{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="band top">
+  <div class="wrap head">
+    <div>
+      <h1>Listing Checker</h1>
+      <p class="lead">Check an Amazon listing against the current title, bullet and search term rules before you upload it. Runs in your browser. Nothing is sent anywhere.</p>
+      <div class="controls">
+        <select id="market" aria-label="Marketplace"></select>
+        <label class="chk"><input type="checkbox" id="vendor"> Vendor Central (bullets up to 500)</label>
+        <label class="chk"><input type="checkbox" id="media"> Media category (books, music, video)</label>
+      </div>
+      <nav class="tabs" aria-label="Mode">
+        <a href="#single" id="tab-single" aria-current="page">One listing</a>
+        <a href="#bulk" id="tab-bulk">Bulk CSV</a>
+      </nav>
+    </div>
+    <div class="ring" aria-live="polite">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(143,211,255,.18)" stroke-width="10"/>
+        <circle id="arc" cx="60" cy="60" r="52" fill="none" stroke="#8fd3ff" stroke-width="10" stroke-linecap="round" stroke-dasharray="0 327" transform="rotate(-90 60 60)"/>
+        <text id="scoreTxt" x="60" y="68" text-anchor="middle" fill="#fff" font-size="30" font-weight="300" font-family="Hanken Grotesk, system-ui, sans-serif">0</text>
+      </svg>
+      <small id="scoreLbl">Listing score</small>
+    </div>
+  </div>
+</header>
+
+<section class="band" id="bulkView" hidden>
+  <div class="wrap">
+    <div class="drop" id="drop">
+      <h2 style="margin:0">Check a whole catalog</h2>
+      <p class="hint" style="margin:0">Upload a CSV or an Amazon flat file (.txt with tabs). Columns we read: sku, asin, brand, title or item_name, item_highlights, bullet1 to bullet5 or bullet_point1 to bullet_point5, description, generic_keywords. Template rows on top of flat files are skipped. Optional column "market" (IN, US, UK...) overrides the marketplace per row.</p>
+      <div class="row">
+        <span class="filebtn"><button type="button" class="pri" tabindex="-1">Choose file</button><input type="file" id="file" accept=".csv,.txt,.tsv,text/csv,text/plain" aria-label="Choose CSV file"></span>
+        <button type="button" id="bulkSample">Load sample CSV</button>
+        <button type="button" id="copyTpl">Copy CSV header</button>
+        <span class="hint" id="fileMsg">Or drop a file here, or paste below.</span>
+      </div>
+      <textarea id="paste" rows="4" placeholder="Paste CSV text here" aria-label="Paste CSV text"></textarea>
+      <div class="row"><button type="button" id="runPaste">Check pasted text</button></div>
+      <p class="err" id="bulkErr" hidden></p>
+    </div>
+
+    <div id="bulkOut" hidden>
+      <div class="bulkgrid">
+        <div>
+          <h2 id="bulkHead">Catalog summary</h2>
+          <div class="big">
+            <div><b id="kRows">0</b><span>Listings checked</span></div>
+            <div><b id="kAvg">0</b><span>Average score</span></div>
+            <div class="bad"><b id="kBad">0</b><span>Listings with errors</span></div>
+            <div class="bad"><b id="kLong">0</b><span>Titles over the limit</span></div>
+          </div>
+          <p class="hint" id="kCols" style="margin-top:12px"></p>
+        </div>
+        <div>
+          <h2>Most common problems</h2>
+          <ul class="bars" id="bars"></ul>
+        </div>
+      </div>
+
+      <div class="tools">
+        <label class="chk"><input type="checkbox" id="onlyBad" checked> Only listings with errors</label>
+        <input type="text" id="find" placeholder="Search SKU or title" aria-label="Search SKU or title" style="max-width:260px">
+        <button type="button" id="copyCSV">Copy results as CSV</button>
+        <span class="hint" id="copyCSVMsg"></span>
+      </div>
+      <div class="tbl"><table class="stack res">
+        <thead><tr><th>Row</th><th>SKU</th><th>Title</th><th>Score</th><th>Errors</th><th>Main problem</th><th></th></tr></thead>
+        <tbody id="resRows"></tbody>
+      </table></div>
+      <p class="hint" id="resMore" style="margin-top:10px"></p>
+    </div>
+  </div>
+</section>
+
+<main class="band" id="singleView">
+  <div class="wrap main">
+    <form id="form" autocomplete="off">
+      <div class="sample"><span id="sampleNote">A sample listing is loaded. Replace it with yours.</span>
+        <button type="button" id="clear">Clear all</button>
+        <button type="button" id="loadSample">Load sample</button>
+      </div>
+      <div class="f"><label class="lb" for="brand">Brand name <span>used to check brand rules</span></label>
+        <input type="text" id="brand"></div>
+      <div class="f"><label class="lb" for="title">Title <span id="c-title"></span></label>
+        <textarea id="title" rows="2"></textarea><div class="meter"><i id="m-title"></i></div></div>
+      <div class="f"><label class="lb" for="highlights">Item highlights <span id="c-highlights"></span></label>
+        <textarea id="highlights" rows="2"></textarea><div class="meter"><i id="m-highlights"></i></div>
+        <p class="hint">Extra 125-character searchable line shown with the title.</p></div>
+      <div id="bulletBox"></div>
+      <div class="f"><label class="lb" for="description">Description <span id="c-description"></span></label>
+        <textarea id="description" rows="4"></textarea></div>
+      <div class="f"><label class="lb" for="backend">Backend search terms <span id="c-backend"></span></label>
+        <textarea id="backend" rows="3"></textarea><div class="meter"><i id="m-backend"></i></div>
+        <p class="hint">Counted in bytes. Spaces and punctuation do not count. Hindi and other Indian scripts use 3 bytes per letter.</p></div>
+    </form>
+
+    <aside class="panel" aria-label="Results">
+      <h2>What to fix</h2>
+      <div class="sum">
+        <div class="e"><b id="nE">0</b><span>Errors</span></div>
+        <div class="w"><b id="nW">0</b><span>Warnings</span></div>
+        <div class="i"><b id="nI">0</b><span>Tips</span></div>
+      </div>
+      <ul class="issues" id="issues"></ul>
+      <div class="clean">
+        <h2>Cleaned text</h2>
+        <p class="hint">Banned characters, emoji, end punctuation and wasted search terms removed. Title length, wording and guarantee claims still need your judgement.</p>
+        <div id="cleanBox"></div>
+        <p style="margin-top:14px"><button type="button" id="copyReport">Copy full report</button> <span id="copyMsg" class="hint"></span></p>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<section class="band rules">
+  <div class="wrap">
+    <h2>Rules this tool checks</h2>
+    <div class="tbl"><table class="stack">
+      <thead><tr><th>Field</th><th>Rule</th><th>Level</th></tr></thead>
+      <tbody id="ruleRows"></tbody>
+    </table></div>
+    <div class="foot">
+      <p>Rules come from Amazon's public seller announcements: the title policy of 21 January 2025, the bullet point update of 15 August 2024, and the 75-character title limit and Item Highlights that started 27 July 2026 (not applied in UAE, Saudi Arabia, Egypt and Türkiye). Category style guides can be stricter. Always confirm in Seller Central before a large upload.</p>
+      <p>Open source under the MIT License. Not affiliated with or endorsed by Amazon. <a id="repo" href="#" hidden>Source code and issues on GitHub</a></p>
+    </div>
+  </div>
+</section>
+
+<script src="rules.js"></script>
+<script>
+{
+  // Set this to your GitHub repository URL after you publish it
+  const REPO_URL = 'https://github.com/chirag886699/listing-checker';
+
+  const R = window.ListingRules;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const KEY = 'listing-checker-v1';
+
+  const SAMPLE = {
+    market: 'IN', vendor: false, media: false,
+    brand: 'Kitchora',
+    title: 'Kitchora Stainless Steel Water Bottle 1 Litre Leak Proof Double Wall Insulated Steel Bottle for Gym Office School! Best Seller',
+    highlights: '',
+    bullets: [
+      '✅ KEEPS COLD 24 HRS: double wall vacuum insulation keeps water cold for 24 hours and hot for 12 hours.',
+      'Food grade 304 stainless steel™ body; no metallic taste and easy to clean',
+      'leak proof screw cap fits in bags without spills during travel',
+      'Money back guarantee if you are not happy',
+      ''
+    ],
+    description: 'A simple steel bottle for daily use at home, office, school and gym.',
+    backend: 'bottle, steel bottle, water bottle, flask, thermos, sipper, the best bottle for gym, kids, men, women, flask'
+  };
+
+  const RULES = [
+    ['Title', '75 characters max, spaces included (200 in UAE, SA, EG, TR and media)', 'Error'],
+    ['Title', 'No ! $ ? _ { } ^ ¬ ¦ unless part of the brand name', 'Error'],
+    ['Title', '~ # < > * only in model numbers or measurements', 'Warning'],
+    ['Title', 'No word more than twice (plurals count as the same word)', 'Error'],
+    ['Title', 'No emoji, ASINs or sales claims like best seller, sale, offer', 'Error'],
+    ['Title', 'Brand name first; no ALL CAPS words', 'Warning'],
+    ['Item highlights', '125 characters max; only when the title is within its limit', 'Error'],
+    ['Bullets', 'At least 3; each more than 10 and under 255 characters (500 for vendors)', 'Error'],
+    ['Bullets', 'No emoji, ™ ® © currency signs, ASINs, placeholders, links or phone numbers', 'Error'],
+    ['Bullets', 'No refund or guarantee claims (warranty is fine)', 'Error'],
+    ['Bullets', 'Start with a capital letter; no end punctuation', 'Tip'],
+    ['Description', '2,000 characters max; no links, contact details or guarantees', 'Error'],
+    ['Search terms', '200 bytes on amazon.in, 249 on most stores, 500 on amazon.co.jp', 'Error'],
+    ['Search terms', 'No repeats, no words already in the title, no brand names, no subjective words', 'Warning']
+  ];
+
+  // Build form parts
+  $('market').innerHTML = Object.entries(R.MARKETS).map(([k, m]) => `<option value="${k}">${esc(m.name)}</option>`).join('');
+  $('bulletBox').innerHTML = [1,2,3,4,5].map((n) => `<div class="f"><label class="lb" for="b${n}">Bullet point ${n} <span id="c-b${n}"></span></label><textarea id="b${n}" rows="2"></textarea></div>`).join('');
+  $('ruleRows').innerHTML = RULES.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('');
+  if (REPO_URL) { $('repo').href = REPO_URL; $('repo').hidden = false; }
+
+  const ids = ['brand','title','highlights','description','backend','b1','b2','b3','b4','b5'];
+
+  function read() {
+    return {
+      market: $('market').value, vendor: $('vendor').checked, media: $('media').checked,
+      brand: $('brand').value, title: $('title').value, highlights: $('highlights').value,
+      bullets: [1,2,3,4,5].map((n) => $('b' + n).value),
+      description: $('description').value, backend: $('backend').value
+    };
+  }
+  function fill(L) {
+    $('market').value = L.market || 'IN'; $('vendor').checked = !!L.vendor; $('media').checked = !!L.media;
+    $('brand').value = L.brand || ''; $('title').value = L.title || ''; $('highlights').value = L.highlights || '';
+    [1,2,3,4,5].forEach((n) => { $('b' + n).value = (L.bullets || [])[n - 1] || ''; });
+    $('description').value = L.description || ''; $('backend').value = L.backend || '';
+  }
+
+  function counter(id, used, limit, unit) {
+    const el = $('c-' + id);
+    if (!el) return;
+    el.textContent = `${used} / ${limit} ${unit}`;
+    el.className = used > limit ? 'bad' : '';
+    const m = $('m-' + id);
+    if (m) { m.style.width = Math.min(100, (used / limit) * 100) + '%'; m.className = used > limit ? 'bad' : ''; }
+  }
+
+  const FIELD_NAMES = { title: 'Title', highlights: 'Item highlights', bullets: 'Bullets', description: 'Description', backend: 'Search terms' };
+  const fname = (f) => FIELD_NAMES[f] || f.replace(/^bullet(\d)$/, 'Bullet $1');
+  let last = null;
+
+  function render() {
+    const L = read();
+    const r = R.check(L);
+    last = { L, r };
+    const F = r.fields;
+    counter('title', F.title.length, F.title.limit, 'characters');
+    counter('highlights', F.highlights.length, F.highlights.limit, 'characters');
+    counter('description', F.description.length, F.description.limit, 'characters');
+    counter('backend', F.backend.bytes, F.backend.limit, 'bytes');
+    F.bullets.lengths.forEach((n, i) => counter('b' + (i + 1), n, F.bullets.limit, 'characters'));
+
+    const order = { error: 0, warning: 1, info: 2 };
+    const list = r.issues.slice().sort((a, b) => order[a.sev] - order[b.sev]);
+    const n = (s) => r.issues.filter((i) => i.sev === s).length;
+    $('nE').textContent = n('error'); $('nW').textContent = n('warning'); $('nI').textContent = n('info');
+    const label = { error: 'Error', warning: 'Warning', info: 'Tip' };
+    $('issues').innerHTML = list.length
+      ? list.map((i) => `<li><span class="chip ${i.sev}">${label[i.sev]}</span><div><div class="fld">${esc(fname(i.field))}</div>${esc(i.msg)}</div>${i.fix ? `<div class="fix">${esc(i.fix)}</div>` : ''}</li>`).join('')
+      : '<li style="display:block"><div class="allgood">No problems found against the checked rules.</div></li>';
+
+    // score
+    const s = r.score;
+    $('arc').setAttribute('stroke-dasharray', `${(s / 100) * 327} 327`);
+    $('arc').setAttribute('stroke', s >= 70 ? '#7ee0b5' : s >= 40 ? '#8fd3ff' : '#ff5c8a');
+    $('scoreTxt').textContent = s;
+    $('scoreLbl').textContent = r.errors ? `${r.errors} error${r.errors > 1 ? 's' : ''} to fix` : 'Ready to upload';
+
+    // cleaned
+    const blocks = [['Title', r.cleaned.title]];
+    r.cleaned.bullets.forEach((b, i) => b && blocks.push(['Bullet ' + (i + 1), b]));
+    blocks.push(['Search terms', r.cleaned.backend]);
+    $('cleanBox').innerHTML = blocks.filter((b) => b[1]).map((b, i) =>
+      `<h3>${esc(b[0])}<button type="button" data-copy="${i}">Copy</button></h3><pre>${esc(b[1])}</pre>`).join('');
+    last.blocks = blocks.filter((b) => b[1]);
+
+    try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) {}
+  }
+
+  async function copy(text, btn) {
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+    catch (e) { btn.textContent = 'Copy failed'; }
+    setTimeout(() => { btn.textContent = btn.id === 'copyReport' ? 'Copy full report' : 'Copy'; }, 1500);
+  }
+
+  $('cleanBox').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-copy]');
+    if (b && last) copy(last.blocks[+b.dataset.copy][1], b);
+  });
+  $('copyReport').addEventListener('click', (e) => {
+    if (!last) return;
+    const { r } = last;
+    const lines = [`Listing Checker report - ${r.market.name}`, `Score ${r.score}/100 - ${r.errors} errors, ${r.warnings} warnings`, ''];
+    r.issues.forEach((i) => lines.push(`[${i.sev.toUpperCase()}] ${fname(i.field)}: ${i.msg}${i.fix ? ' - ' + i.fix : ''}`));
+    copy(lines.join('\n'), e.currentTarget);
+  });
+
+  let t;
+  $('form').addEventListener('input', () => { clearTimeout(t); t = setTimeout(render, 120); $('sampleNote').hidden = true; });
+  $('form').addEventListener('submit', (e) => e.preventDefault());
+  ['market','vendor','media'].forEach((id) => $(id).addEventListener('change', render));
+  $('clear').addEventListener('click', () => { fill({ market: $('market').value }); $('sampleNote').hidden = true; render(); $('title').focus(); });
+  $('loadSample').addEventListener('click', () => { fill(SAMPLE); $('sampleNote').hidden = false; render(); });
+
+  // ---------- Bulk CSV ----------
+  const SAMPLE_CSV = [
+    'sku,brand,title,bullet1,bullet2,bullet3,bullet4,bullet5,generic_keywords',
+    'KT-BTL-1L,Kitchora,"Kitchora Stainless Steel Water Bottle 1 Litre, Leak Proof, Silver",Keeps drinks cold for 24 hours and hot for 12 hours,Food grade 304 stainless steel body; easy to clean,Leak proof screw cap fits in bags without spills,Slim shape fits car cup holders,In the box: 1 bottle; 1 year warranty,flask thermos sipper insulated gym office school',
+    'KT-BTL-750,Kitchora,Kitchora Steel Bottle 750ml Steel Bottle for Kids School Steel Bottle Best Seller!,✅ BPA FREE lid,Money back guarantee,leak proof cap.,,,"bottle, steel bottle, kids bottle, the best bottle"',
+    'KT-LUNCH-3,Kitchora,Kitchora Insulated Lunch Box 3 Containers with Bag for Office and School Leak Proof Microwave Safe Steel Tiffin,Three steel containers keep food warm for 4 hours,Leak proof lids with silicone seal,Insulated bag with handle for office and college,,,tiffin dabba lunchbox containers hot case office',
+    'KT-MUG-350,Kitchora,Kitchora Coffee Mug 350 ml Steel,Double wall steel keeps coffee hot,N/A,Contact 9876543210 for bulk orders,,,mug cup coffee tea travel कप'
+  ].join('\n');
+  const TPL = 'sku,asin,brand,title,item_highlights,bullet1,bullet2,bullet3,bullet4,bullet5,description,generic_keywords';
+  let bulk = null; // { text, out }
+
+  function problemKey(i) {
+    let m = i.msg.replace(/"[^"]*"/g, '').replace(/:.*$/, '').replace(/\(.*?\)/g, '');
+    m = m.replace(/^Bullet \d+ /, 'Bullet ').replace(/\d[\d,]*/g, 'N').replace(/\s+/g, ' ').trim();
+    const nice = [
+      [/^Title is N characters/, 'Title over the character limit'],
+      [/^Backend search terms are N bytes/, 'Search terms over the byte limit'],
+      [/^Only N bullet point/, 'Fewer than 3 bullet points'],
+      [/^Bullet is too short/, 'Bullet too short'],
+      [/^Bullet is N characters/, 'Bullet too long'],
+      [/^Only N of N bytes used/, 'Search terms less than half used'],
+      [/^Non-English letters/, 'Search terms with non-English letters']
+    ];
+    for (const [re, label] of nice) if (re.test(m)) return label;
+    return m.replace(/\.$/, '');
+  }
+
+  function runBulk(text, source) {
+    $('bulkErr').hidden = true;
+    const out = R.checkRows(text, { market: $('market').value, vendor: $('vendor').checked, media: $('media').checked });
+    if (out.error || !out.results.length) {
+      $('bulkErr').textContent = out.error || 'No listings with a title were found in this file.';
+      $('bulkErr').hidden = false; $('bulkOut').hidden = true; bulk = null; return;
+    }
+    bulk = { text, out, source };
+    renderBulk();
+  }
+
+  function renderBulk() {
+    if (!bulk) return;
+    const res = bulk.out.results;
+    const avg = Math.round(res.reduce((s, x) => s + x.result.score, 0) / res.length);
+    $('kRows').textContent = res.length;
+    $('kAvg').textContent = avg;
+    $('kBad').textContent = res.filter((x) => x.result.errors).length;
+    $('kLong').textContent = res.filter((x) => x.result.fields.title.length > x.result.fields.title.limit).length;
+    $('bulkHead').textContent = bulk.source ? `Summary: ${bulk.source}` : 'Catalog summary';
+    $('kCols').textContent = `Columns found: ${bulk.out.columns.join(', ')}. Header on row ${bulk.out.headerRow}.`;
+
+    // most common problems, counted once per listing
+    const counts = {};
+    res.forEach((x) => {
+      const keys = new Map();
+      x.result.issues.filter((i) => i.sev !== 'info').forEach((i) => { const k = problemKey(i); if (!keys.has(k) || i.sev === 'error') keys.set(k, i.sev); });
+      keys.forEach((sev, k) => { counts[k] = counts[k] || { n: 0, sev }; counts[k].n++; if (sev === 'error') counts[k].sev = 'error'; });
+    });
+    const top = Object.entries(counts).sort((a, b) => b[1].n - a[1].n).slice(0, 8);
+    $('bars').innerHTML = top.length ? top.map(([k, v]) => {
+      const pct = Math.round((v.n / res.length) * 100);
+      return `<li><div class="lbl">${esc(k)}<span>${v.n} of ${res.length}</span></div><div class="track"><i class="${v.sev === 'error' ? '' : 'w'}" style="width:${pct}%"></i></div></li>`;
+    }).join('') : '<li class="allgood">No errors or warnings across the catalog.</li>';
+
+    // table
+    const q = $('find').value.trim().toLowerCase();
+    let rows = res.filter((x) => (!$('onlyBad').checked || x.result.errors) &&
+      (!q || (x.listing.sku + ' ' + x.listing.title + ' ' + x.listing.asin).toLowerCase().includes(q)));
+    rows.sort((a, b) => a.result.score - b.result.score || a.row - b.row);
+    const MAX = 300;
+    $('resRows').innerHTML = rows.slice(0, MAX).map((x) => {
+      const r = x.result;
+      const main = r.issues.find((i) => i.sev === 'error') || r.issues.find((i) => i.sev === 'warning');
+      const col = r.score >= 70 ? 'var(--ok)' : r.score >= 40 ? 'var(--sky)' : 'var(--pink)';
+      const t = x.listing.title.length > 70 ? x.listing.title.slice(0, 70) + '…' : x.listing.title;
+      return `<tr><td>${x.row}</td><td>${esc(x.listing.sku || '-')}</td><td class="t">${esc(t)}</td><td class="sc" style="color:${col}">${r.score}</td><td>${r.errors}</td><td>${main ? esc(main.msg) : ''}</td><td><button type="button" data-row="${x.row}">Open</button></td></tr>`;
+    }).join('') || '<tr><td colspan="7">No listings match.</td></tr>';
+    $('resMore').textContent = rows.length > MAX ? `Showing the ${MAX} lowest scores of ${rows.length}. Copy results as CSV to see all.` : `${rows.length} listing${rows.length === 1 ? '' : 's'} shown.`;
+    $('bulkOut').hidden = false;
+  }
+
+  function readFile(f) {
+    if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => { $('fileMsg').textContent = `Loaded ${f.name}`; runBulk(String(rd.result), f.name); };
+    rd.onerror = () => { $('fileMsg').textContent = 'Could not read that file.'; };
+    rd.readAsText(f);
+  }
+  $('file').addEventListener('change', (e) => { readFile(e.target.files[0]); e.target.value = ''; });
+  const dz = $('drop');
+  dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+  dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('over'); readFile(e.dataTransfer.files[0]); });
+  $('runPaste').addEventListener('click', () => runBulk($('paste').value, 'pasted text'));
+  $('bulkSample').addEventListener('click', () => { $('paste').value = SAMPLE_CSV; runBulk(SAMPLE_CSV, 'sample catalog (4 listings)'); });
+  $('copyTpl').addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    try { await navigator.clipboard.writeText(TPL); b.textContent = 'Header copied'; } catch (err) { $('paste').value = TPL; b.textContent = 'Header put in the box'; }
+    setTimeout(() => { b.textContent = 'Copy CSV header'; }, 1800);
+  });
+  $('onlyBad').addEventListener('change', renderBulk);
+  $('find').addEventListener('input', renderBulk);
+  $('copyCSV').addEventListener('click', async () => {
+    if (!bulk) return;
+    try { await navigator.clipboard.writeText(R.resultsToCSV(bulk.out.results)); $('copyCSVMsg').textContent = 'Copied. Paste into Excel or Google Sheets.'; }
+    catch (e) { $('copyCSVMsg').textContent = 'Copy failed. Your browser blocked the clipboard.'; }
+  });
+  $('resRows').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-row]');
+    if (!b || !bulk) return;
+    const x = bulk.out.results.find((y) => y.row === +b.dataset.row);
+    if (!x) return;
+    fill({ ...x.listing, market: x.listing.market, vendor: $('vendor').checked, media: $('media').checked });
+    $('sampleNote').hidden = true;
+    location.hash = 'single';
+  });
+  ['market','vendor','media'].forEach((id) => $(id).addEventListener('change', () => { if (bulk) runBulk(bulk.text, bulk.source); }));
+
+  function route() {
+    const isBulk = location.hash === '#bulk';
+    $('bulkView').hidden = !isBulk;
+    $('singleView').hidden = isBulk;
+    document.querySelector('.ring').style.visibility = isBulk ? 'hidden' : '';
+    $('tab-bulk').toggleAttribute('aria-current', isBulk);
+    $('tab-single').toggleAttribute('aria-current', !isBulk);
+    if (isBulk) $('tab-bulk').setAttribute('aria-current', 'page'); else $('tab-single').setAttribute('aria-current', 'page');
+    if (!isBulk) render();
+  }
+  window.addEventListener('hashchange', route);
+
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  if (saved && (saved.title || saved.bullets?.some(Boolean))) { fill(saved); $('sampleNote').hidden = true; }
+  else fill(SAMPLE);
+  render();
+  route();
+}
+</script>
+</body>
+</html>
